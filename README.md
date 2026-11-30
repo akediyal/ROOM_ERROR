@@ -92,7 +92,7 @@ All three modes are available immediately from the title screen. There is no unl
 
 1. Choose one of **8 puzzles** (all unlocked).
 2. Aim at a table or floor until a grid appears.
-3. Position the showroom canvas, **resize it** (pinch or −/+, 0.2–2 m) and rotate it; confirm to anchor it.
+3. Position the showroom canvas, **resize it** (pinch or −/+; roughly 15 cm to 2 m depending on the puzzle) and rotate it; confirm to anchor it.
 4. **Fit everything.** The active piece shows a holographic preview that is **green** (valid) or
    **red** (with a reason: *OUTSIDE CANVAS / FIXTURE IN THE WAY / COLLISION*). Cells it will occupy
    are highlighted on the canvas, and the preview names the bonus you'd get (*TIGHT FIT*, …).
@@ -343,12 +343,88 @@ dotnet run --project LogicTests
 
 ## Testing
 
-(see "What was actually tested" — filled in below)
+### What was actually tested (automated, on the development PC)
+
+| Suite | Count | Result | Covers |
+|---|---|---|---|
+| `LogicTests` (dotnet, outside Unity) | 29 checks | **29/29 pass** | footprints/rotation/pivots, board bounds & collision, contact ratio, scoring, undo/pick-up id stability, transform clearance, completion & requirements, **every puzzle solvable**, **RF-03/05/06/07 unsolvable without transforms**, canvas scaling, cell mapping, oriented-box overlap & gaps, ROOM JAM queue/rerolls/scoring/undo, anomaly unlocks, applicability, look-away, blackout, taps & strikes, creeping, six-round session |
+| Unity EditMode | 50 tests | **50/50 pass** | the same 29 rule checks inside Unity + a model/footprint consistency test for all 21 furniture kinds in every state (rendered bounds must match logical footprint and height) |
+| Unity PlayMode | 9 tests | **9/9 pass** | boots the real `Main` scene; opens every mode and returns; **plays RF-01 and RF-08 to completion through `RoomfitMode`** using solver solutions (ghosts, placement, scoring, transforms, report UI, one view per piece in the right state); transform-in-place / undo / pick-up / restart; ROOM JAM play UI, skip, transform, summary; ANOMALY setup, environment escalation through round 6, blackout; four capture tests that render reference images |
+| Android build | — | **succeeds headlessly** | `RoomErrorSetup.CI`: IL2CPP ARM64 APK, ~37 MB |
+
+The automated tests caught and drove fixes for real bugs, including: parts hidden in a base state being
+visible (ladder steps on the chair), three models rendering outside their collision footprints, the
+boot sequence replacing an already-started mode, and `AROcclusionManager` throwing when toggled.
+
+Reference renders (editor, neutral backdrop instead of a camera feed) are in `docs/screenshots/`:
+
+| | | |
+|---|---|---|
+| ![title](docs/screenshots/title.png) | ![board](docs/screenshots/roomfit_board.png) | ![hud](docs/screenshots/roomfit_hud.png) |
+| ![anomaly](docs/screenshots/anomaly.png) | ![jam](docs/screenshots/jam_ghost.png) | ![recursive](docs/screenshots/recursive_chair.png) |
+
+### What could NOT be tested
+
+**No Android device was connected over ADB during development**, so nothing was run on a phone.
+The following therefore still need human verification on an ARCore device:
+
+- AR session start, ARCore install/update prompt, camera-permission flow.
+- Plane detection quality, raycast placement, and whether anchored content stays put while walking
+  around it, leaving the room and coming back (the core "AR is the world" requirement).
+- Tracking-loss banner and recovery.
+- Light estimation and shadow appearance on real floors; depth occlusion on Depth-API devices.
+- Touch: crosshair aiming, tap/drag to pin a cell, pinch-resize, two-finger twist.
+- ROOM JAM floor-support, wall snapping/collision and wall-mounted pieces on real walls.
+- ANOMALY look-away timing in a real room, spawn spacing, readability of world-space signage.
+- Audio playback, spatial hum, volume balance.
+- Frame rate, thermal behaviour and memory on a mid-range phone.
+
+**Suggested on-device checklist (≈15 min):** install → grant camera → ROOMFIT RF-01 on a table:
+resize the canvas, walk all the way around it, crouch to look under the table, complete the puzzle →
+RF-04: deploy the bed in place → ROOM JAM: place a chair by one wall, walk to the far side, place a
+sofa, return and confirm the chair is still there; try a painting on a wall; skip; undo → ANOMALY:
+play two rounds, turn away and check the change only happens out of view → cover the camera to force
+tracking loss and confirm the banner and recovery.
 
 ## Known limitations
 
-(see below)
+- Depends on ARCore plane detection: very plain/glossy floors and white walls detect slowly or not at all.
+- Real-room collision is approximate by design: floor pieces need detected floor beneath them (which
+  usually excludes real furniture), and walls are treated as floor-to-ceiling over their detected
+  horizontal span, so open doorways inside a detected wall span count as wall.
+- Depth occlusion only on devices with the ARCore Depth API; it can be noisy at edges. Off in ROOMFIT.
+- ANOMALY "look-away" uses the camera frustum, not occlusion: an object hidden behind a real pillar but
+  inside the view counts as visible (the 9 s lights-flicker fallback covers this).
+- Anchors and scores are per session/local; there is no persistent or cloud anchor support, so a room
+  is not restored after the app is closed.
+- Portrait only; the built-in Unity font is used (no custom typeface).
+- Audio is synthesised at start-up (adds a moment to boot) and uses Unity's standard 3D panning.
+- Editor play mode cannot simulate AR here, so automated tests bypass the AR raycast step.
 
 ## Autonomous decisions
 
-(see below)
+1. **Stack:** Unity 6000.6.11f1 + AR Foundation 6.7.1 + ARCore, matching the proposal and an
+   already-proven local setup (earlier course experiments built AR Foundation APKs with this editor).
+2. **OpenGL ES 3 only** (not Vulkan) for the most conservative ARCore camera-background compatibility.
+3. **Portrait, one-handed:** primary actions in the bottom third; aiming with the screen-centre
+   crosshair so the player's body is the controller.
+4. **One furniture definition, two scales:** 1 unit = 25 cm in the real room; ROOMFIT derives its own
+   uniform unit (2.5–20 cm) from the canvas size.
+5. **Collision:** ROOMFIT uses the cell grid; ROOM JAM uses yaw-oriented boxes + plane-polygon support +
+   wall spans. No mesh colliders anywhere.
+6. **Transformations must matter:** chairladder, centipede and recursive chair trade footprint shape
+   (not just size), so transforming is a real puzzle move; bed/drawer/plant are client requirements.
+7. **Puzzles generated, then verified:** fixture layouts were searched with a generator, and a solver
+   proves each puzzle solvable (and that the transform puzzles need transforms).
+8. **Everything procedural:** models, textures, icon and all audio are generated in code — no licensing
+   risk and a fully headless build.
+9. **Scene generated by code** (`RoomErrorSetup`) so no hand-edited scene file can drift.
+10. **Anchors attached to planes** where possible; free anchors otherwise.
+11. **Occlusion** switched by requested depth mode (manager always enabled); off by default in ROOMFIT.
+12. **ARCore required, Depth optional** in the ARCore settings.
+13. **ANOMALY fairness:** changes only out of view; after 9 s of being watched the lights flicker and the
+    change happens in the dark rather than waiting forever. Vanished objects keep their collider so
+    "tap where it was" works.
+14. **ROOM JAM wall snapping:** pieces brought within ~55 cm of a wall rotate square to it and sit flush,
+    which makes tight packing achievable and keeps the room tidy-looking.
+15. **No meta systems:** no currencies, shops or unlocks; only local best scores.
