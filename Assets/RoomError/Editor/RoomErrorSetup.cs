@@ -65,6 +65,19 @@ namespace RoomError.EditorTools
             if (s.result != BuildResult.Succeeded && Application.isBatchMode) EditorApplication.Exit(1);
         }
 
+        /// <summary>
+        /// Point Unity's GI cache at the project Library. Some locked-down machines cannot write to
+        /// AppData/LocalLow, which floods the log (and fails PlayMode tests) with GICache errors.
+        /// </summary>
+        public static void UseProjectGiCache()
+        {
+            var path = Path.GetFullPath("Library/GiCache").Replace(Path.DirectorySeparatorChar, '/');
+            Directory.CreateDirectory(path);
+            EditorPrefs.SetBool("GICacheEnableCustomPath", true);
+            EditorPrefs.SetString("GICacheFolder", path);
+            Debug.Log("[ROOM//ERROR] GI cache -> " + path);
+        }
+
         /// <summary>Headless entry point: setup + build.</summary>
         public static void CI()
         {
@@ -234,10 +247,9 @@ namespace RoomError.EditorTools
             camMgr.autoFocusRequested = true;
             camGo.AddComponent<ARCameraBackground>();
             var occ = camGo.AddComponent<AROcclusionManager>();
-            occ.requestedEnvironmentDepthMode = EnvironmentDepthMode.Medium;
+            occ.requestedEnvironmentDepthMode = EnvironmentDepthMode.Disabled; // modes request Medium when they want it
             occ.environmentDepthTemporalSmoothingRequested = true;
             occ.requestedOcclusionPreferenceMode = OcclusionPreferenceMode.PreferEnvironmentOcclusion;
-            occ.enabled = false;
 
             var tpd = camGo.AddComponent<TrackedPoseDriver>();
             var pos = new InputAction("Position", InputActionType.Value, expectedControlType: "Vector3");

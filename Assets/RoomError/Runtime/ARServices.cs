@@ -273,15 +273,16 @@ namespace RoomError
             foreach (var p in Planes.trackables) { var l = p.GetComponent<LineRenderer>(); if (l) l.enabled = visible; }
         }
 
+        /// <summary>
+        /// Environment-depth occlusion on/off. The manager stays enabled; we only change the requested depth mode
+        /// (toggling the component itself throws when the platform has no occlusion subsystem).
+        /// </summary>
         public void SetOcclusion(bool on)
         {
             if (Occlusion == null) return;
-            Occlusion.enabled = on;
-            if (on)
-            {
-                Occlusion.requestedEnvironmentDepthMode = EnvironmentDepthMode.Medium;
-                Occlusion.requestedOcclusionPreferenceMode = OcclusionPreferenceMode.PreferEnvironmentOcclusion;
-            }
+            Occlusion.requestedOcclusionPreferenceMode = OcclusionPreferenceMode.PreferEnvironmentOcclusion;
+            Occlusion.environmentDepthTemporalSmoothingRequested = true;
+            Occlusion.requestedEnvironmentDepthMode = on ? EnvironmentDepthMode.Medium : EnvironmentDepthMode.Disabled;
         }
 
         public bool OcclusionSupported

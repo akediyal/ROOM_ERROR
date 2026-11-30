@@ -89,7 +89,7 @@ namespace RoomError
                 yield break;
             }
             yield return new WaitForSeconds(0.6f);
-            ShowTitle();
+            if (mode == null) ShowTitle(); // never yank the player out of a mode they already entered
             StartCoroutine(WatchCameraPermission());
         }
 

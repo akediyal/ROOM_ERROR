@@ -111,7 +111,7 @@ namespace RoomError
             var pad = Box(seat, new Vector3(0, 0.12f, 0.04f), new Vector3(1.6f, 0.1f, 1.5f), fabric, 0.15f, "Pad");
             float backH = backTop - 1.9f;
             var back = Node(parent, "Back", new Vector3(1, 1.86f, 0.2f));
-            back.localEulerAngles = new Vector3(-6, 0, 0);
+            back.localEulerAngles = new Vector3(backTop > 6 ? -0.8f : -6f, 0, 0); // tall backs stay upright so they stay in their footprint
             Box(back, new Vector3(0, backH * 0.5f + 0.15f, 0), new Vector3(1.7f, backH - 0.3f, 0.14f), fabric, 0.15f, "BackPanel");
             Box(back, new Vector3(-0.78f, backH * 0.5f, -0.02f), new Vector3(0.1f, backH, 0.1f), frame, 0.5f, "Post");
             Box(back, new Vector3(0.78f, backH * 0.5f, -0.02f), new Vector3(0.1f, backH, 0.1f), frame, 0.5f, "Post");
@@ -384,8 +384,8 @@ namespace RoomError
                 var leaf = Ball(p, dormantPos, new Vector3(0.22f, 0.8f, 0.1f), i % 2 == 0 ? Palette.Leaf : Palette.LeafDark);
                 leaf.localRotation = Quaternion.Euler(0, a, 0) * Quaternion.Euler(32, 0, 0);
                 float h = 2.2f + i * 0.45f;
-                var grownPos = new Vector3(1f, h, 1f) + Quaternion.Euler(0, a, 0) * new Vector3(0, 0, 0.35f + (i % 3) * 0.18f);
-                v.Part(leaf).To(1, grownPos, (Quaternion.Euler(0, a, 0) * Quaternion.Euler(50, 0, 0)).eulerAngles, new Vector3(0.55f, 1.6f, 0.22f))
+                var grownPos = new Vector3(1f, h, 1f) + Quaternion.Euler(0, a, 0) * new Vector3(0, 0, 0.2f + (i % 3) * 0.12f);
+                v.Part(leaf).To(1, grownPos, (Quaternion.Euler(0, a, 0) * Quaternion.Euler(42, 0, 0)).eulerAngles, new Vector3(0.45f, 1.3f, 0.2f))
                     .Timing(0.25f + i * 0.07f, 0.8f).Overshoot = true;
             }
             v.TransformSound = SfxId.Grow;
@@ -397,7 +397,7 @@ namespace RoomError
         {
             Box(p, new Vector3(1.5f, 0.3f, 0.45f), new Vector3(3, 0.14f, 0.9f), Palette.Birch, 0.4f, "Board");
             foreach (var x in new[] { 0.5f, 2.5f })
-                Box(p, new Vector3(x, 0.05f, 0.3f), new Vector3(0.1f, 0.4f, 0.6f), Palette.Charcoal, 0.5f, "Bracket");
+                Box(p, new Vector3(x, 0.2f, 0.3f), new Vector3(0.1f, 0.35f, 0.6f), Palette.Charcoal, 0.5f, "Bracket");
             Cyl(p, new Vector3(0.6f, 0.75f, 0.45f), 0.16f, 0.75f, Palette.FabricTeal, 0.6f);
             Box(p, new Vector3(1.5f, 0.52f, 0.45f), new Vector3(0.7f, 0.3f, 0.5f), Palette.FabricRust, 0.2f, "Books");
             Box(p, new Vector3(1.5f, 0.78f, 0.45f), new Vector3(0.6f, 0.22f, 0.45f), Palette.FabricMustard, 0.2f, "Books", new Vector3(0, 8, 0));

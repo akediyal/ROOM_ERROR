@@ -32,9 +32,11 @@ namespace RoomError.Tests.Play
             LogAssert.ignoreFailingMessages = true;
             errors.Clear();
             Application.logMessageReceived += OnLog;
+            var previous = Game.I;
             SceneManager.LoadScene("Main");
             float t = 0;
-            while ((Game.I == null || GameObject.Find("Title") == null) && t < 10) { t += Time.unscaledDeltaTime; yield return null; }
+            // Wait for the NEW scene's Game and its own title screen (not the previous test's).
+            while ((Game.I == null || ReferenceEquals(Game.I, previous) || GameObject.Find("Title") == null) && t < 10) { t += Time.unscaledDeltaTime; yield return null; }
             Assert.IsNotNull(Game.I, "Game booted");
             Assert.IsNotNull(GameObject.Find("Title"), "Title screen shown");
         }
@@ -42,6 +44,7 @@ namespace RoomError.Tests.Play
         [UnityTearDown]
         public IEnumerator Teardown()
         {
+            LogAssert.ignoreFailingMessages = true; // engine/environment noise is filtered; game errors are asserted explicitly
             Application.logMessageReceived -= OnLog;
             yield return null;
         }
@@ -50,7 +53,7 @@ namespace RoomError.Tests.Play
         static void Set(object o, string field, object value) => o.GetType().GetField(field, Any).SetValue(o, value);
         static T Get<T>(object o, string field) => (T)o.GetType().GetField(field, Any).GetValue(o);
 
-        IEnumerator Frames(int n) { for (int i = 0; i < n; i++) yield return null; }
+        IEnumerator Frames(int n) { for (int i = 0; i < n; i++) { LogAssert.ignoreFailingMessages = true; yield return null; } }
 
         [UnityTest]
         public IEnumerator EveryModeOpensAndReturnsToTitle()
