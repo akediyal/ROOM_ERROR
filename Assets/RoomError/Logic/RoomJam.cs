@@ -55,6 +55,24 @@ namespace RoomError.Logic
             return best;
         }
 
+        /// <summary>Like <see cref="Gap2D"/>, also returning the separating axis oriented from a towards b.</summary>
+        public static float GapAxis(in Box a, in Box b, out float nx, out float nz)
+        {
+            float best = float.MinValue; nx = 1; nz = 0;
+            var axes = AxesOf(a, b);
+            float dx = b.CX - a.CX, dz = b.CZ - a.CZ;
+            for (int i = 0; i < 4; i++)
+            {
+                float ax = axes[i * 2], az = axes[i * 2 + 1];
+                float along = dx * ax + dz * az;
+                float sep = Math.Abs(along) - a.Project(ax, az) - b.Project(ax, az);
+                if (sep > best) { best = sep; float sgn = along >= 0 ? 1 : -1; nx = ax * sgn; nz = az * sgn; }
+            }
+            return Math.Max(0, best);
+        }
+
+        public float ProjectedHalfExtent(float nx, float nz) => Project(nx, nz);
+
         static float[] AxesOf(in Box a, in Box b)
         {
             a.Axes(out var a1x, out var a1z, out var a2x, out var a2z);
@@ -168,10 +186,11 @@ namespace RoomError.Logic
             return true;
         }
 
-        public JamAward Evaluate(FurnitureKind kind, int state, IList<Box> boxes, bool onWall, bool elevated)
+        /// <param name="wallGap">Gap to the nearest real wall (metres), if known.</param>
+        public JamAward Evaluate(FurnitureKind kind, int state, IList<Box> boxes, bool onWall, bool elevated, float wallGap = float.MaxValue)
         {
             var def = FurnitureCatalog.Get(kind);
-            var a = new JamAward { Points = def.Value, Gap = float.MaxValue };
+            var a = new JamAward { Points = def.Value, Gap = onWall ? float.MaxValue : wallGap };
             a.Labels.Add(def.Name + " +" + def.Value);
 
             foreach (var other in Placed)
@@ -203,10 +222,15 @@ namespace RoomError.Logic
             return -1;
         }
 
-        public JamAward Commit(FurnitureKind kind, int state, List<Box> boxes, bool onWall, bool elevated)
+        readonly List<JamAward> awards = new List<JamAward>();
+        readonly List<FurnitureKind> previousNext = new List<FurnitureKind>();
+
+        public JamAward Commit(FurnitureKind kind, int state, List<Box> boxes, bool onWall, bool elevated, float wallGap = float.MaxValue)
         {
-            var award = Evaluate(kind, state, boxes, onWall, elevated);
+            var award = Evaluate(kind, state, boxes, onWall, elevated, wallGap);
             Placed.Add(new JamPlacedInfo { Kind = kind, State = state, Boxes = boxes, OnWall = onWall, Elevated = elevated });
+            awards.Add(award);
+            previousNext.Add(Current);
             Score += award.Points;
             if (award.Tight) TightCount++;
             if (award.Unusual) UnusualCount++;
@@ -215,6 +239,26 @@ namespace RoomError.Logic
             if (Placed.Count % RerollEvery == 0) Rerolls++;
             Advance();
             return award;
+        }
+
+        /// <summary>Remove the most recent placement, reverting its score. The piece becomes current again.</summary>
+        public bool UndoLast()
+        {
+            if (Placed.Count == 0) return false;
+            int i = Placed.Count - 1;
+            var p = Placed[i];
+            var a = awards[i];
+            if (Placed.Count % RerollEvery == 0 && Rerolls > 0) Rerolls--;
+            Score -= a.Points;
+            if (a.Tight) TightCount--;
+            if (a.Unusual) UnusualCount--;
+            if (a.Transformed) TransformCount--;
+            if (!p.OnWall) foreach (var b in p.Boxes) FloorArea -= 4 * b.HalfW * b.HalfD;
+            Placed.RemoveAt(i); awards.RemoveAt(i);
+            Next = Current;
+            Current = previousNext[i];
+            previousNext.RemoveAt(i);
+            return true;
         }
 
         /// <summary>Re-score after an already placed piece changes state in place.</summary>

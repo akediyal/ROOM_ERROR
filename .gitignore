@@ -126,3 +126,4 @@ InitTestScene*.unity*
 # dotnet logic harness
 LogicTests/bin/
 LogicTests/obj/
+_staging/

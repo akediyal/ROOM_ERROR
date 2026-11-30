@@ -176,7 +176,7 @@ namespace RoomError.Logic
                 new[] { S("CLOSED", 3.6f, R(0, 0, 3, 1)), S("OPEN", 3.6f, R(0, 0, 3, 1), R(1, 1, 1, 6)) },
                 new[] { "OPEN DRAWER", "CLOSE DRAWER" });
             Add(FurnitureKind.RecursiveChair, "CHAIR, RECURSIVE", "RE-CHR-0042-0042", "Contains its own smaller selves.", 260, 1,
-                new[] { S("PACKED", 6.5f, R(0, 0, 2, 2)), S("UNPACKED", 3.4f, R(0, 0, 4, 1)) },
+                new[] { S("PACKED", 4.6f, R(0, 0, 2, 2)), S("UNPACKED", 3.4f, R(0, 0, 4, 1)) },
                 new[] { "UNPACK", "REPACK" });
             Add(FurnitureKind.SuspiciousPlant, "PLANT, SUSPICIOUS", "RE-PLT-0013", "Do not water after midnight.", 150, 1,
                 new[] { S("DORMANT", 3.4f, R(0, 0, 1, 1)), S("FLOURISHING", 8f, R(0, 0, 2, 2)) },

@@ -292,6 +292,37 @@ namespace RoomError.Tests
             True(j.FindCollision(new[] { B(4, 4, 0.5f, 0.5f) }) == -1, "free space");
         }
 
+        public static void JamUndoRestoresScoreAndQueue()
+        {
+            var j = new JamSession(5);
+            var first = j.Current; var second = j.Next;
+            j.Commit(first, 0, new List<Box> { B(0, 0, 1, 1) }, false, false);
+            int scoreAfter = j.Score;
+            True(scoreAfter > 0 && j.Current == second, "committed");
+            True(j.UndoLast(), "undo");
+            Eq(0, j.Score, "score reverted");
+            Eq(first, j.Current, "piece is current again");
+            Eq(second, j.Next, "queue restored");
+            Eq(0, j.Count, "nothing placed");
+            True(!j.UndoLast(), "nothing more to undo");
+        }
+
+        public static void JamWallGapCountsAsTight()
+        {
+            var j = new JamSession(2);
+            var a = j.Evaluate(FurnitureKind.Sofa, 0, new[] { B(0, 0, 1, 0.5f) }, false, false, 0.02f);
+            True(a.Tight, "2 cm from a real wall is tight");
+            var b = j.Evaluate(FurnitureKind.Sofa, 0, new[] { B(0, 0, 1, 0.5f) }, false, false, 0.5f);
+            True(!b.Tight, "50 cm is not");
+        }
+
+        public static void GapAxisPointsFromAToB()
+        {
+            float g = Box.GapAxis(B(0, 0, 1, 1), B(0, 2, 1, 1), out var nx, out var nz);
+            Near(1f, g, 1e-4f, "gap along z");
+            Near(0f, nx, 1e-4f, "axis x"); Near(1f, nz, 1e-4f, "axis z towards b");
+        }
+
         // ---------------------------------------------------------------- anomaly
 
         static List<AnomalyItem> Items(params FurnitureKind[] kinds) =>
