@@ -31,9 +31,9 @@ namespace RoomError
 
         public void ApplyOcclusion() => AR.SetOcclusion(WantsOcclusion && G.OcclusionAllowed);
 
-        protected Transform Anchor(Pose pose, ARPlane plane)
+        protected Transform Anchor(Pose pose)
         {
-            var a = AR.CreateAnchor(pose, plane);
+            var a = AR.CreateAnchor(pose);
             anchors.Add(a);
             return a;
         }
@@ -47,6 +47,7 @@ namespace RoomError
 
         protected virtual void OnDestroy()
         {
+            ARServices.SetGridFocus(Vector3.zero, 0);
             foreach (var a in anchors) if (a != null) Destroy(a.gameObject);
             anchors.Clear();
         }

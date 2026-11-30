@@ -41,14 +41,18 @@ namespace RoomError
         void Awake()
         {
             I = this;
-            Application.targetFrameRate = 60;
+            DeviceLog.Start();
+            // ARCore delivers camera frames and poses at 30 Hz; rendering faster adds load without new poses
+            // and steals CPU/GPU time from tracking.
+            Application.targetFrameRate = 30;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Screen.orientation = ScreenOrientation.Portrait;
             Palette.Init();
             Sfx.Init(transform);
             TouchInput.Enable();
             ARServices.SetGridAlpha(1);
-            OcclusionAllowed = PlayerPrefs.GetInt("re_occlusion", 1) == 1;
+            // Off by default: on some phones the extra depth processing destabilises tracking. Opt in on the title screen.
+            OcclusionAllowed = PlayerPrefs.GetInt("re_occlusion_v2", 0) == 1;
 
             Canvas = UIKit.MakeCanvas("ROOM//ERROR UI", 10);
             Safe = UIKit.SafeArea(Canvas.transform);
@@ -125,12 +129,23 @@ namespace RoomError
             UIKit.Place((RectTransform)b.transform, new Vector2(0.5f, 0.25f), Vector2.zero, new Vector2(760, 140));
         }
 
+        float fpsTimer; int fpsFrames; float worstFrame;
+
         void Update()
         {
+            fpsTimer += Time.unscaledDeltaTime; fpsFrames++;
+            worstFrame = Mathf.Max(worstFrame, Time.unscaledDeltaTime);
+            if (fpsTimer >= 10f)
+            {
+                DeviceLog.Info($"perf fps={fpsFrames / fpsTimer:0.0} worst={worstFrame * 1000:0}ms mode={(mode != null ? mode.GetType().Name : "Title")} tracking={ARServices.IsTracking} recal={AR.RecalibrationCount} planes={AR.PlaneCount} floor={AR.HorizontalArea:0.0}m2 walls={AR.VerticalArea:0.0}m2 occlusion={AR.OcclusionSupported}");
+                fpsTimer = 0; fpsFrames = 0; worstFrame = 0;
+            }
             TouchInput.Tick();
             bool lost = AR.EverTracked && !ARServices.IsTracking;
-            if (trackingBanner.gameObject.activeSelf != lost) trackingBanner.gameObject.SetActive(lost);
+            bool banner = lost || AR.Recalibrating;
+            if (trackingBanner.gameObject.activeSelf != banner) trackingBanner.gameObject.SetActive(banner);
             if (lost) trackingText.text = ARServices.TrackingMessage();
+            else if (banner) trackingText.text = "RECALIBRATING THE ROOM. HOLD STILL AND POINT AT TEXTURED SURFACES.";
             Fx.Tick(Time.deltaTime);
             var c = blackout.color;
             c.a = Mathf.MoveTowards(c.a, blackoutAlpha, Time.deltaTime * 6f);
@@ -151,7 +166,7 @@ namespace RoomError
         public void SetOcclusionAllowed(bool on)
         {
             OcclusionAllowed = on;
-            PlayerPrefs.SetInt("re_occlusion", on ? 1 : 0);
+            PlayerPrefs.SetInt("re_occlusion_v2", on ? 1 : 0);
             if (mode != null) mode.ApplyOcclusion();
         }
 
@@ -294,6 +309,7 @@ namespace RoomError
 
         public void StartMode<T>() where T : Mode
         {
+            Debug.Log("[ROOM//ERROR] mode " + typeof(T).Name);
             if (mode != null) Destroy(mode.gameObject);
             var go = new GameObject(typeof(T).Name);
             mode = go.AddComponent<T>();

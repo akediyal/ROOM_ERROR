@@ -32,6 +32,7 @@ Shader "RoomError/ARPlane"
                 float _CellSize;
             CBUFFER_END
             half _RE_GridAlpha;
+            float4 _RE_Focus; // xyz = aim point, w = radius (0 = no focus: whole grid shown)
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; };
@@ -58,7 +59,8 @@ Shader "RoomError/ARPlane"
                 half gridLine = (g.x < lineW || g.y < lineW) ? 1 : 0;
                 float2 d = abs(frac(p / _CellSize) - 0.5);
                 half dotMark = (max(d.x, d.y) < 0.03) ? 1 : 0;
-                half grid = saturate(gridLine * 0.35 + dotMark) * _RE_GridAlpha;
+                half focus = _RE_Focus.w > 0 ? saturate(1.4 - distance(i.positionWS, _RE_Focus.xyz) / _RE_Focus.w) : 1;
+                half grid = saturate(gridLine * 0.35 + dotMark) * _RE_GridAlpha * focus;
 
                 half3 col = lerp(_GridColor.rgb, half3(0,0,0), saturate(shadow * 2));
                 half a = saturate(grid * 0.6 + shadow);

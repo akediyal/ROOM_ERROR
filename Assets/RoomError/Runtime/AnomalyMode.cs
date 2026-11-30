@@ -41,6 +41,7 @@ namespace RoomError
         readonly System.Random rng = new System.Random();
         int nextId = 1, cloneId = 1000;
         Vector3 startPos;
+        Transform roomAnchor;
         bool started, busy;
 
         Text header, sub, info, countdown, hint;
@@ -71,7 +72,10 @@ namespace RoomError
             AR.SetBoundaryLines(false);
             startPos = AR.CameraPos;
             float floor = float.IsNaN(AR.FloorY) ? AR.CameraPos.y - 1.4f : AR.FloorY;
-            env = AnomalyEnvironment.Create(World, AR, new Vector3(startPos.x, floor, startPos.z), floor);
+            // One anchor for the whole room: if ARCore corrects its map, every object (and the environment)
+            // moves together, so relative positions - the thing you memorise - stay exact.
+            roomAnchor = Anchor(new Pose(new Vector3(startPos.x, floor, startPos.z), Quaternion.Euler(0, Quaternion.LookRotation(AR.CameraFlatForward).eulerAngles.y, 0)));
+            env = AnomalyEnvironment.Create(roomAnchor, AR, new Vector3(startPos.x, floor, startPos.z), floor);
             Fx(0);
             G.Fx.SetEnabled(true);
             BuildHud();
@@ -180,7 +184,9 @@ namespace RoomError
 
         Item Spawn(FurnitureKind kind, Pose pose, ARPlane plane, bool clone = false, int variant = -1)
         {
-            var anchor = Anchor(pose, plane);
+            var anchor = new GameObject("Slot").transform;
+            anchor.SetParent(roomAnchor != null ? roomAnchor : World, false);
+            anchor.SetPositionAndRotation(pose.position, pose.rotation);
             var view = FurnitureBuilder.Build(kind, anchor, variant >= 0 ? variant : nextId);
             view.transform.localScale = Vector3.one * S;
             var item = new Item { Id = clone ? cloneId++ : nextId++, Kind = kind, View = view, Anchor = anchor, IsClone = clone };
@@ -226,7 +232,7 @@ namespace RoomError
         void Update()
         {
             if (!started || session == null || busy) return;
-            if (!G.Tracking) { hint.text = "TRACKING PAUSED. THE ROOM WILL WAIT."; return; }
+            if (!G.Tracking || AR.Recalibrating) { hint.text = "RECALIBRATING THE ROOM. HOLD STILL. THE ROOM WILL WAIT."; return; }
 
             var events = session.Tick(Time.deltaTime, IsVisible);
             foreach (var e in events) HandleEvent(e);
@@ -509,7 +515,7 @@ namespace RoomError
             var t = clone.View.transform;
             var s0 = t.localScale;
             while (k < 1 && t != null) { k += Time.deltaTime / 0.5f; t.localScale = new Vector3(s0.x * (1 - k), s0.y * (1 + k * 2), s0.z * (1 - k)); yield return null; }
-            ReleaseAnchor(clone.Anchor);
+            if (clone.Anchor != null) Destroy(clone.Anchor.gameObject);
         }
 
         IEnumerator Shake(Transform t)

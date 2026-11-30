@@ -32,6 +32,30 @@ namespace RoomError
 
         public static bool IsTracking => ARSession.state == ARSessionState.SessionTracking;
 
+        /// <summary>
+        /// True while ARCore is (or just was) re-establishing its map: tracking lost, relocalising, or the camera
+        /// pose jumped further in one frame than a hand can move it. Modes pause timing and placement meanwhile.
+        /// </summary>
+        public bool Recalibrating => Time.time < recalibratingUntil;
+        public int RecalibrationCount { get; private set; }
+        float recalibratingUntil;
+        Vector3 lastCamPos;
+        bool hadCamPos;
+
+        void DetectRecalibration()
+        {
+            if (Application.isEditor) return; // no real tracking in the editor (tests move the camera freely)
+            var p = Cam.transform.position;
+            bool jump = hadCamPos && (p - lastCamPos).magnitude > Mathf.Max(0.25f, 3f * Time.unscaledDeltaTime);
+            lastCamPos = p; hadCamPos = true;
+            bool lost = EverTracked && !IsTracking;
+            if (jump || lost)
+            {
+                if (!Recalibrating) { RecalibrationCount++; Debug.Log($"[ROOM//ERROR] recalibrating (jump={jump}, lost={lost}, reason={ARSession.notTrackingReason})"); }
+                recalibratingUntil = Time.time + 1.5f;
+            }
+        }
+
         bool meshesVisible = true, linesVisible = true;
 
         void OnEnable() { if (Planes != null) Planes.trackablesChanged.AddListener(OnPlanesChanged); }
@@ -50,6 +74,7 @@ namespace RoomError
         void Update()
         {
             if (IsTracking) EverTracked = true;
+            DetectRecalibration();
             // Floor estimate: the lowest sizeable upward-facing plane. Tables are higher and smaller.
             float area = 0, vArea = 0, floor = float.PositiveInfinity;
             int n = 0;
@@ -256,24 +281,37 @@ namespace RoomError
             return false;
         }
 
-        /// <summary>Anchor content to the real world. Attached to the plane when possible (most stable).</summary>
-        public Transform CreateAnchor(Pose pose, ARPlane plane)
+        /// <summary>
+        /// Anchor content to the real world with a free world-space anchor (not attached to a plane, so ARCore's
+        /// constant plane re-estimation does not drag furniture around). Returns a holder immediately; the holder
+        /// follows the ARCore anchor once it exists, smoothing small corrections and snapping on large ones.
+        /// Destroying the holder releases the anchor.
+        /// </summary>
+        public Transform CreateAnchor(Pose pose)
         {
-            ARAnchor anchor = null;
-            if (plane != null)
+            var holder = new GameObject("AnchorHolder").transform;
+            holder.SetPositionAndRotation(pose.position, pose.rotation);
+            var follower = holder.gameObject.AddComponent<AnchorFollower>();
+            if (Anchors != null && Anchors.enabled && Anchors.subsystem != null) RequestAnchor(follower, pose);
+            return holder;
+        }
+
+        async void RequestAnchor(AnchorFollower follower, Pose pose)
+        {
+            try
             {
-                try { anchor = Anchors.AttachAnchor(plane, pose); } catch { anchor = null; }
+                var result = await Anchors.TryAddAnchorAsync(pose);
+                if (!result.status.IsSuccess() || result.value == null) return;
+                if (follower == null) { Destroy(result.value.gameObject); return; }
+                follower.Bind(result.value);
             }
-            if (anchor == null)
-            {
-                var go = new GameObject("Anchor");
-                go.transform.SetPositionAndRotation(pose.position, pose.rotation);
-                anchor = go.AddComponent<ARAnchor>();
-            }
-            return anchor.transform;
+            catch (System.Exception e) { Debug.LogWarning("[ROOM//ERROR] anchor request failed: " + e.Message); }
         }
 
         public static void SetGridAlpha(float a) => Shader.SetGlobalFloat("_RE_GridAlpha", a);
+
+        /// <summary>Show the detection grid only around a point (radius in metres); radius 0 shows it everywhere.</summary>
+        public static void SetGridFocus(Vector3 point, float radius) => Shader.SetGlobalVector("_RE_Focus", new Vector4(point.x, point.y, point.z, radius));
 
         public void SetPlaneVisuals(bool visible)
         {

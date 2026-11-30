@@ -133,11 +133,14 @@ namespace RoomError
             UIKit.Place(body.rectTransform, new Vector2(0, 1), new Vector2(40, -90), new Vector2(920, 90), new Vector2(0, 1));
             posReadout = UIKit.Label(card.rectTransform, "", 28, Palette.Corporate, TextAnchor.UpperLeft, FontStyle.Bold);
             UIKit.Place(posReadout.rectTransform, new Vector2(0, 1), new Vector2(40, -190), new Vector2(920, 80), new Vector2(0, 1));
-            Btn(card.rectTransform, "−", () => Resize(1 / 1.12f), new Vector2(0, 0), new Vector2(40 + 80, 85), new Vector2(160, 110), ButtonStyle.Secondary, 56);
-            Btn(card.rectTransform, "+", () => Resize(1.12f), new Vector2(0, 0), new Vector2(220 + 80, 85), new Vector2(160, 110), ButtonStyle.Secondary, 56);
-            Btn(card.rectTransform, "⟲", () => { yawOffset += 15; Sfx.Play(SfxId.Rotate); }, new Vector2(0, 0), new Vector2(400 + 80, 85), new Vector2(160, 110), ButtonStyle.Secondary, 50);
-            confirmBtn = Btn(card.rectTransform, "CONFIRM", ConfirmCanvas, new Vector2(1, 0), new Vector2(-40 - 160, 85), new Vector2(320, 110), ButtonStyle.Primary, 38);
+            Btn(card.rectTransform, "−", () => Resize(1 / 1.12f), new Vector2(0, 0), new Vector2(40, 30), new Vector2(160, 110), ButtonStyle.Secondary, 56);
+            Btn(card.rectTransform, "+", () => Resize(1.12f), new Vector2(0, 0), new Vector2(220, 30), new Vector2(160, 110), ButtonStyle.Secondary, 56);
+            Btn(card.rectTransform, "⟲", () => { yawOffset += 15; Sfx.Play(SfxId.Rotate); }, new Vector2(0, 0), new Vector2(400, 30), new Vector2(160, 110), ButtonStyle.Secondary, 50);
+            confirmBtn = Btn(card.rectTransform, "CONFIRM", ConfirmCanvas, new Vector2(1, 0), new Vector2(-40, 30), new Vector2(340, 110), ButtonStyle.Primary, 38);
         }
+
+        bool boardShown;
+        float boardYaw;
 
         void Resize(float k)
         {
@@ -150,12 +153,21 @@ namespace RoomError
             if (TouchInput.PinchRatio != 1) longSide = Mathf.Clamp(longSide * TouchInput.PinchRatio, CanvasScale.MinLongSide(level.Width, level.Depth), CanvasScale.MaxLongSide(level.Width, level.Depth));
             yawOffset += TouchInput.TwistDegrees;
             scale = new CanvasScale(level.Width, level.Depth, longSide);
-            hasPose = AR.RaycastPlane(AR.ScreenCentre, out pose, out posePlane, true, false);
+            hasPose = AR.RaycastPlane(AR.ScreenCentre, out var raw, out posePlane, true, false) && !AR.Recalibrating;
             boardRoot.gameObject.SetActive(hasPose);
+            if (!hasPose) boardShown = false;
             if (hasPose)
             {
-                float yaw = Quaternion.LookRotation(AR.CameraFlatForward).eulerAngles.y + yawOffset;
-                boardRoot.SetPositionAndRotation(pose.position, Quaternion.Euler(0, yaw, 0));
+                float yawTarget = Quaternion.LookRotation(AR.CameraFlatForward).eulerAngles.y + yawOffset;
+                // Glide rather than jump: a canvas that twitches with every raycast is hard to place.
+                bool snap = !boardShown || (raw.position - pose.position).magnitude > 0.5f || Mathf.Abs(raw.position.y - pose.position.y) > 0.08f;
+                float k = 1 - Mathf.Exp(-Time.deltaTime * 10f);
+                var p = snap ? raw.position : Vector3.Lerp(pose.position, raw.position, k);
+                p.y = raw.position.y;
+                boardYaw = snap ? yawTarget : Mathf.LerpAngle(boardYaw, yawTarget, k);
+                pose = new Pose(p, Quaternion.Euler(0, boardYaw, 0));
+                boardShown = true;
+                boardRoot.SetPositionAndRotation(pose.position, pose.rotation);
                 boardRoot.localScale = Vector3.one * scale.MetresPerUnit;
                 board.SetPlaque(scale);
             }
@@ -167,7 +179,7 @@ namespace RoomError
         {
             if (!hasPose) return;
             PlayerPrefs.SetFloat("rf_canvas", longSide);
-            boardAnchor = Anchor(new Pose(boardRoot.position, boardRoot.rotation), posePlane);
+            boardAnchor = Anchor(new Pose(boardRoot.position, boardRoot.rotation));
             boardRoot.SetParent(boardAnchor, true);
             ARServices.SetGridAlpha(0);
             AR.SetBoundaryLines(false);
@@ -420,7 +432,7 @@ namespace RoomError
             }
             else board.HideCells();
 
-            placeBtn.interactable = targetValid && G.Tracking && !placingNow;
+            placeBtn.interactable = targetValid && G.Tracking && !placingNow && !AR.Recalibrating;
             G.SetCrosshair(true, targetValid ? new Color(0.6f, 1f, 0.75f, 0.95f) : targetOnBoard ? new Color(1f, 0.6f, 0.6f, 0.95f) : new Color(1, 1, 1, 0.7f));
             if (!targetOnBoard) hintText.text = "AIM AT THE CANVAS";
             else if (!targetValid) hintText.text = $"<color=#FF8A80>{RoomfitSession.Describe(fail)}</color>";
@@ -629,7 +641,7 @@ namespace RoomError
             boardRoot.SetPositionAndRotation(oldPose.position, oldPose.rotation);
             boardRoot.localScale = Vector3.one * scale.MetresPerUnit;
             board.SetPlaque(scale);
-            boardAnchor = Anchor(oldPose, null);
+            boardAnchor = Anchor(oldPose);
             boardRoot.SetParent(boardAnchor, true);
             BeginPlay();
         }

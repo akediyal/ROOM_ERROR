@@ -38,6 +38,9 @@ namespace RoomError
         WorldText gapLabel;
         readonly List<Vector3> samples = new List<Vector3>(32);
         readonly float[] cx = new float[4], cz = new float[4];
+        // Smoothed aim: the preview glides instead of jumping with every raycast or plane correction.
+        Vector3 smoothAim; bool aimInit; ARPlane aimPlane;
+        float smoothYaw; bool yawInit;
 
         Text scoreText, statusText, cardName, cardInfo, cardNext, hintText;
         Image weirdBar;
@@ -64,7 +67,8 @@ namespace RoomError
         {
             phase = Phase.Play;
             jam = new JamSession(System.Environment.TickCount);
-            ARServices.SetGridAlpha(0.35f);
+            ARServices.SetGridAlpha(0.7f);   // shown only around the aim point (see SetGridFocus)
+            AR.SetBoundaryLines(false);       // plane outlines growing during play read as "the floor moving"
             G.SetCrosshair(true);
             BuildUi();
             BuildMeasure();
@@ -159,6 +163,7 @@ namespace RoomError
             if (ghost != null) Destroy(ghost.gameObject);
             ghostKind = jam.Current;
             state = 0;
+            yawInit = false;
             ghost = FurnitureBuilder.Build(ghostKind, World, variantCounter);
             ghost.transform.localScale = Vector3.one * S;
             ghost.SetCollidersEnabled(false);
@@ -179,12 +184,35 @@ namespace RoomError
             UpdateStatus();
         }
 
+        bool lastFloorValid;
+
         void Evaluate()
         {
             var def = ghost.Def;
             valid = false; onWall = false; elevated = false; wallGap = float.MaxValue;
             gapLine.enabled = false; gapLabel.gameObject.SetActive(false);
             bool hit = AR.RaycastPlane(AR.ScreenCentre, out var pose, out var plane, true, true);
+            if (hit)
+            {
+                var raw = pose.position;
+                bool newSurface = plane != aimPlane && Mathf.Abs(raw.y - smoothAim.y) > 0.08f;
+                if (!aimInit || newSurface || (raw - smoothAim).magnitude > 0.6f) smoothAim = raw;
+                else
+                {
+                    smoothAim = Vector3.Lerp(smoothAim, raw, 1 - Mathf.Exp(-Time.deltaTime * 14f));
+                    smoothAim.y = raw.y; // stay on the surface height, no vertical drift
+                }
+                aimInit = true; aimPlane = plane;
+                pose = new Pose(smoothAim, pose.rotation);
+                ARServices.SetGridFocus(smoothAim, 0.9f);
+            }
+            else { aimInit = false; ARServices.SetGridFocus(Vector3.zero, 0); }
+            if (AR.Recalibrating)
+            {
+                ghost.gameObject.SetActive(false);
+                Hint("RECALIBRATING THE ROOM. HOLD STILL AND POINT AT TEXTURED SURFACES.", null);
+                return;
+            }
             if (!hit)
             {
                 ghost.gameObject.SetActive(false);
@@ -202,7 +230,7 @@ namespace RoomError
 
             ghost.transform.SetPositionAndRotation(ghostPose.position, ghostPose.rotation);
             ghost.SetGhost(Palette.Ghost(valid));
-            placeBtn.interactable = valid && G.Tracking;
+            placeBtn.interactable = valid && G.Tracking && !AR.Recalibrating;
             G.SetCrosshair(true, valid ? new Color(0.6f, 1f, 0.75f, 0.95f) : new Color(1f, 0.6f, 0.6f, 0.95f));
             ShowGap();
         }
@@ -211,7 +239,10 @@ namespace RoomError
         {
             var pos = pose.position;
             var toCam = AR.CameraPos - pos; toCam.y = 0;
-            float yaw = (toCam.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(toCam).eulerAngles.y : 0) + yawOffset;
+            float faceYaw = (toCam.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(toCam).eulerAngles.y : 0) + yawOffset;
+            smoothYaw = yawInit ? Mathf.LerpAngle(smoothYaw, faceYaw, 1 - Mathf.Exp(-Time.deltaTime * 6f)) : faceYaw;
+            yawInit = true;
+            float yaw = smoothYaw;
 
             // Snap against a nearby wall: back to the wall, flush. Showroom-tidy.
             var wall = AR.NearestWall(pos, 0.55f, out float wd);
@@ -248,11 +279,13 @@ namespace RoomError
                 samples.Add(new Vector3((cx[1] + cx[3]) / 2, pos.y, (cz[1] + cz[3]) / 2));
             }
             float support = AR.FloorSupport(samples, pos.y);
-            if (support < 0.72f) { Hint($"INSUFFICIENT FLOOR DATA ({support * 100:0}% SUPPORTED). SCAN AROUND IT.", false); return; }
+            // Hysteresis: once valid, stay valid down to 62% so the preview does not flicker at the edge of the scan.
+            if (support < (lastFloorValid ? 0.62f : 0.72f)) { Hint($"INSUFFICIENT FLOOR DATA ({support * 100:0}% SUPPORTED). SCAN AROUND IT.", false); return; }
             if (AR.IntersectsWall(ghostBoxes, 0.04f, null, out _)) { Hint("INTERSECTS A WALL", false); return; }
             int hitIdx = jam.FindCollision(ghostBoxes);
             if (hitIdx >= 0) { Hint("COLLISION: " + FurnitureCatalog.Get(jam.Placed[hitIdx].Kind).Name, false); return; }
             valid = true;
+            lastFloorValid = true;
             var preview = jam.Evaluate(ghost.Def.Kind, state, ghostBoxes, false, elevated, wallGap);
             Hint(PreviewText(preview), true);
         }
@@ -298,7 +331,7 @@ namespace RoomError
         void Hint(string text, bool? ok)
         {
             hintText.text = ok == true ? $"<color=#B9F6CA>{text}</color>" : ok == false ? $"<color=#FF8A80>{text}</color>" : text;
-            if (ok != true) { placeBtn.interactable = false; valid = false; }
+            if (ok != true) { placeBtn.interactable = false; valid = false; lastFloorValid = false; }
             if (ok == null) G.SetCrosshair(true, new Color(1, 1, 1, 0.75f));
         }
 
@@ -359,7 +392,7 @@ namespace RoomError
         {
             if (!valid || phase != Phase.Play) return;
             var kind = ghost.Def.Kind;
-            var anchor = Anchor(ghostPose, ghostPlane);
+            var anchor = Anchor(ghostPose);
             var view = FurnitureBuilder.Build(kind, anchor, variantCounter++);
             view.transform.localPosition = Vector3.zero;
             view.transform.localRotation = Quaternion.identity;

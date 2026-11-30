@@ -12,8 +12,9 @@ namespace RoomError
     public sealed class AnomalyEnvironment : MonoBehaviour
     {
         ARServices ar;
-        Vector3 origin;
-        float floorY;
+        Vector3 localOrigin; // player's start point on the floor, in this (room-anchored) transform's space
+        Vector3 origin => transform.TransformPoint(localOrigin);
+        float floorY => origin.y;
         readonly List<FluoroPanel> panels = new List<FluoroPanel>();
         readonly List<WorldText> signs = new List<WorldText>();
         readonly List<string> signClean = new List<string>();
@@ -36,7 +37,7 @@ namespace RoomError
             var go = new GameObject("AnomalyEnvironment");
             go.transform.SetParent(parent, false);
             var env = go.AddComponent<AnomalyEnvironment>();
-            env.ar = ar; env.origin = playerFloorPos; env.floorY = floorY;
+            env.ar = ar; env.localOrigin = env.transform.InverseTransformPoint(new Vector3(playerFloorPos.x, floorY, playerFloorPos.z));
             env.Build();
             return env;
         }
