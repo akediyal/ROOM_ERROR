@@ -37,6 +37,7 @@ namespace RoomError
         /// pose jumped further in one frame than a hand can move it. Modes pause timing and placement meanwhile.
         /// </summary>
         public bool Recalibrating => Time.time < recalibratingUntil;
+        public bool AnchorsLost => AnchorFollower.LostCount > 0;
         public int RecalibrationCount { get; private set; }
         float recalibratingUntil;
         Vector3 lastCamPos;
@@ -80,7 +81,12 @@ namespace RoomError
             int n = 0;
             foreach (var p in Planes.trackables)
             {
-                if (p.subsumedBy != null) continue;
+                bool live = Live(p);
+                var mr = p.GetComponent<MeshRenderer>();
+                if (mr) { bool show = meshesVisible && live; if (mr.enabled != show) mr.enabled = show; }
+                var lr = p.GetComponent<LineRenderer>();
+                if (lr) { bool show = meshesVisible && linesVisible && live; if (lr.enabled != show) lr.enabled = show; }
+                if (!live) continue;
                 n++;
                 float a = p.size.x * p.size.y;
                 if (p.alignment == PlaneAlignment.HorizontalUp)
@@ -95,6 +101,9 @@ namespace RoomError
             VerticalArea = vArea;
             if (!float.IsPositiveInfinity(floor)) FloorY = floor;
         }
+
+        /// <summary>A plane we can rely on: tracked right now and not merged into another.</summary>
+        static bool Live(ARPlane p) => p.subsumedBy == null && p.trackingState == TrackingState.Tracking;
 
         public static string TrackingMessage()
         {
@@ -120,7 +129,7 @@ namespace RoomError
             foreach (var h in hits)
             {
                 var p = Planes.GetPlane(h.trackableId);
-                if (p == null) continue;
+                if (p == null || !Live(p)) continue;
                 bool horiz = p.alignment == PlaneAlignment.HorizontalUp;
                 bool vert = p.alignment == PlaneAlignment.Vertical;
                 if ((horiz && allowHorizontal) || (vert && allowVertical))
@@ -187,7 +196,7 @@ namespace RoomError
                 var q = new Vector3(pt.x, y, pt.z);
                 foreach (var p in Planes.trackables)
                 {
-                    if (p.subsumedBy != null || p.alignment != PlaneAlignment.HorizontalUp) continue;
+                    if (!Live(p) || p.alignment != PlaneAlignment.HorizontalUp) continue;
                     if (Mathf.Abs(p.transform.position.y - y) > heightTolerance) continue;
                     if (InsidePolygon(p, q, 0.04f)) { ok++; break; }
                 }
@@ -211,7 +220,7 @@ namespace RoomError
             var xs = cornerX; var zs = cornerZ;
             foreach (var p in Planes.trackables)
             {
-                if (p == ignore || p.subsumedBy != null || p.alignment != PlaneAlignment.Vertical) continue;
+                if (p == ignore || !Live(p) || p.alignment != PlaneAlignment.Vertical) continue;
                 var n = p.normal; var o = p.transform.position;
                 foreach (var b in boxes)
                 {
@@ -234,7 +243,7 @@ namespace RoomError
             ARPlane best = null; distance = maxDist;
             foreach (var p in Planes.trackables)
             {
-                if (p.subsumedBy != null || p.alignment != PlaneAlignment.Vertical) continue;
+                if (!Live(p) || p.alignment != PlaneAlignment.Vertical) continue;
                 float d = Vector3.Dot(point - p.transform.position, p.normal);
                 if (d < -0.05f || d > distance) continue;
                 if (!WithinWallSpan(p, point - p.normal * d, 0.2f)) continue;
@@ -246,13 +255,13 @@ namespace RoomError
         public IEnumerable<ARPlane> HorizontalPlanes()
         {
             foreach (var p in Planes.trackables)
-                if (p.subsumedBy == null && p.alignment == PlaneAlignment.HorizontalUp) yield return p;
+                if (Live(p) && p.alignment == PlaneAlignment.HorizontalUp) yield return p;
         }
 
         public IEnumerable<ARPlane> VerticalPlanes()
         {
             foreach (var p in Planes.trackables)
-                if (p.subsumedBy == null && p.alignment == PlaneAlignment.Vertical) yield return p;
+                if (Live(p) && p.alignment == PlaneAlignment.Vertical) yield return p;
         }
 
         /// <summary>Random point on a detected floor polygon, or false.</summary>

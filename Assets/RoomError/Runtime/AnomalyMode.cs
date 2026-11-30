@@ -42,6 +42,7 @@ namespace RoomError
         int nextId = 1, cloneId = 1000;
         Vector3 startPos;
         Transform roomAnchor;
+        float lostTime;
         bool started, busy;
 
         Text header, sub, info, countdown, hint;
@@ -232,6 +233,14 @@ namespace RoomError
         void Update()
         {
             if (!started || session == null || busy) return;
+            if (AR.AnchorsLost)
+            {
+                lostTime += Time.deltaTime;
+                hint.text = lostTime < 10 ? "THE ROOM HAS MISPLACED ITSELF. POINT AT WHERE THE FURNITURE WAS."
+                                          : "STILL LOOKING. IF THE ROOM DOES NOT RETURN, PRESS ← AND SURVEY AGAIN.";
+                return;
+            }
+            lostTime = 0;
             if (!G.Tracking || AR.Recalibrating) { hint.text = "RECALIBRATING THE ROOM. HOLD STILL. THE ROOM WILL WAIT."; return; }
 
             var events = session.Tick(Time.deltaTime, IsVisible);

@@ -173,6 +173,42 @@ namespace RoomError.Tests.Play
         }
 
         [UnityTest]
+        public IEnumerator RoomfitMoveCanvasKeepsProgress()
+        {
+            var level = Levels.All[0];
+            Game.I.StartMode<RoomfitMode>();
+            yield return null;
+            var mode = Object.FindFirstObjectByType<RoomfitMode>();
+            Set(mode, "level", level);
+            Call(mode, "BeginPosition");
+            var cam = Game.I.AR.Cam.transform;
+            Set(mode, "hasPose", true);
+            Set(mode, "scale", new CanvasScale(level.Width, level.Depth, 0.6f));
+            Call(mode, "ConfirmCanvas");
+            yield return null;
+            var session = Get<RoomfitSession>(mode, "session");
+            var sol = Solver.Solve(level);
+            var first = sol.Solution[0];
+            int tray = System.Array.IndexOf(level.Pieces, first.Kind);
+            Set(mode, "tray", tray); Call(mode, "RebuildGhost");
+            Set(mode, "state", first.State); Set(mode, "rot", first.Rotation); Set(mode, "target", first.Origin); Set(mode, "targetValid", true);
+            Call(mode, "Place");
+            yield return new WaitForSeconds(0.4f);
+            Call(mode, "MoveCanvas");
+            yield return null;
+            var root = Get<Transform>(mode, "boardRoot");
+            root.position += new Vector3(0.7f, 0, 0.3f);
+            Set(mode, "hasPose", true);
+            Call(mode, "ConfirmCanvas");
+            yield return Frames(3);
+            Assert.AreEqual(1, session.Board.PieceCount, "piece kept");
+            Assert.AreSame(session, Get<RoomfitSession>(mode, "session"), "same puzzle session");
+            var view = Get<Dictionary<int, FurnitureView>>(mode, "views").Values.First();
+            Assert.IsTrue(view != null && view.transform.IsChildOf(root), "furniture moved with the canvas");
+            Assert.IsEmpty(errors, string.Join("\n---\n", errors));
+        }
+
+        [UnityTest]
         public IEnumerator JamAndAnomalyBuildTheirPlayStateWithoutAR()
         {
             Game.I.StartMode<JamMode>();

@@ -137,14 +137,15 @@ namespace RoomError
             worstFrame = Mathf.Max(worstFrame, Time.unscaledDeltaTime);
             if (fpsTimer >= 10f)
             {
-                DeviceLog.Info($"perf fps={fpsFrames / fpsTimer:0.0} worst={worstFrame * 1000:0}ms mode={(mode != null ? mode.GetType().Name : "Title")} tracking={ARServices.IsTracking} recal={AR.RecalibrationCount} planes={AR.PlaneCount} floor={AR.HorizontalArea:0.0}m2 walls={AR.VerticalArea:0.0}m2 occlusion={AR.OcclusionSupported}");
+                DeviceLog.Info($"perf fps={fpsFrames / fpsTimer:0.0} worst={worstFrame * 1000:0}ms mode={(mode != null ? mode.GetType().Name : "Title")} tracking={ARServices.IsTracking} recal={AR.RecalibrationCount} anchorsLost={AnchorFollower.LostCount} planes={AR.PlaneCount} floor={AR.HorizontalArea:0.0}m2 walls={AR.VerticalArea:0.0}m2 occlusion={AR.OcclusionSupported}");
                 fpsTimer = 0; fpsFrames = 0; worstFrame = 0;
             }
             TouchInput.Tick();
             bool lost = AR.EverTracked && !ARServices.IsTracking;
-            bool banner = lost || AR.Recalibrating;
+            bool banner = lost || AR.Recalibrating || AR.AnchorsLost;
             if (trackingBanner.gameObject.activeSelf != banner) trackingBanner.gameObject.SetActive(banner);
             if (lost) trackingText.text = ARServices.TrackingMessage();
+            else if (AR.AnchorsLost) trackingText.text = "RECOGNISING THE ROOM. POINT AT WHERE YOU PLACED THINGS.";
             else if (banner) trackingText.text = "RECALIBRATING THE ROOM. HOLD STILL AND POINT AT TEXTURED SURFACES.";
             Fx.Tick(Time.deltaTime);
             var c = blackout.color;

@@ -124,8 +124,16 @@ namespace RoomError
             board = BoardView.Build(level, boardRoot);
             boardRoot.gameObject.SetActive(false);
             G.SetCrosshair(true);
+            BuildPositionCard();
+        }
 
+        RectTransform positionCard;
+        bool moving;
+
+        void BuildPositionCard()
+        {
             var card = Card(Ui, new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(1000, 470));
+            positionCard = card.rectTransform;
             card.rectTransform.pivot = new Vector2(0.5f, 0); card.rectTransform.anchoredPosition = new Vector2(0, 40);
             var h = UIKit.Label(card.rectTransform, "POSITION THE CANVAS", 42, Palette.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
             UIKit.Place(h.rectTransform, new Vector2(0, 1), new Vector2(40, -26), new Vector2(920, 56), new Vector2(0, 1));
@@ -185,7 +193,39 @@ namespace RoomError
             AR.SetBoundaryLines(false);
             Sfx.PlayAt(SfxId.Place, boardRoot.position, 1f, 0.7f);
             G.Hud.Toast("CANVAS ANCHORED. WALK AROUND IT.", Palette.Paper);
+            if (positionCard != null) Destroy(positionCard.gameObject);
+            if (moving)
+            {
+                // Same puzzle, same pieces, new place in the room.
+                moving = false;
+                phase = Phase.Play;
+                playUi.gameObject.SetActive(true);
+                return;
+            }
             BeginPlay();
+        }
+
+        /// <summary>
+        /// Pick the canvas back up and put it down elsewhere (or re-align it after ARCore lost track),
+        /// keeping every placed piece. Resizing is allowed: everything on the canvas scales together.
+        /// </summary>
+        void MoveCanvas()
+        {
+            if (phase != Phase.Play || placingNow) return;
+            ClosePiecePopup();
+            board.HideCells(); board.ShowCursor(null);
+            if (ghost != null) ghost.gameObject.SetActive(false);
+            boardRoot.SetParent(World, true);
+            ReleaseAnchor(boardAnchor);
+            boardAnchor = null;
+            playUi.gameObject.SetActive(false);
+            ARServices.SetGridAlpha(1);
+            AR.SetBoundaryLines(true);
+            boardShown = false;
+            moving = true;
+            phase = Phase.Position;
+            BuildPositionCard();
+            Sfx.Play(SfxId.Whoosh);
         }
 
         // ================================================================== play
@@ -242,10 +282,12 @@ namespace RoomError
             placeBtn = Btn(playUi, "PLACE", Place, new Vector2(1, 0), new Vector2(-40, 120), new Vector2(330, 120), ButtonStyle.Primary, 44);
             ((RectTransform)placeBtn.transform).pivot = new Vector2(1, 0.5f);
 
-            undoBtn = Btn(Ui, "UNDO", () => { if (session.Undo()) Sfx.Play(SfxId.Back); }, new Vector2(1, 1), new Vector2(-30, -400), new Vector2(200, 80), ButtonStyle.Ghost, 28);
+            undoBtn = Btn(playUi, "UNDO", () => { if (session.Undo()) Sfx.Play(SfxId.Back); }, new Vector2(1, 1), new Vector2(-30, -400), new Vector2(200, 80), ButtonStyle.Ghost, 28);
             ((RectTransform)undoBtn.transform).pivot = new Vector2(1, 0.5f);
-            var restart = Btn(Ui, "RESTART", RestartPuzzle, new Vector2(1, 1), new Vector2(-30, -490), new Vector2(200, 80), ButtonStyle.Ghost, 28);
+            var restart = Btn(playUi, "RESTART", RestartPuzzle, new Vector2(1, 1), new Vector2(-30, -490), new Vector2(200, 80), ButtonStyle.Ghost, 28);
             ((RectTransform)restart.transform).pivot = new Vector2(1, 0.5f);
+            var move = Btn(playUi, "MOVE CANVAS", MoveCanvas, new Vector2(1, 1), new Vector2(-30, -580), new Vector2(200, 80), ButtonStyle.Ghost, 24);
+            ((RectTransform)move.transform).pivot = new Vector2(1, 0.5f);
         }
 
         void RestartPuzzle()

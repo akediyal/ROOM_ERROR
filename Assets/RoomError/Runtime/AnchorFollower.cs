@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
 
 namespace RoomError
 {
@@ -16,6 +17,25 @@ namespace RoomError
 
         public bool Bound => anchor != null;
 
+        /// <summary>Number of bound anchors ARCore is currently not tracking (their content is hidden).</summary>
+        public static int LostCount { get; private set; }
+        bool lost;
+        float lostFor;
+
+        /// <summary>
+        /// While ARCore is not tracking an anchor its pose is stale: rendering content there would put furniture
+        /// in the wrong place. Hide it until ARCore recognises the room again and the anchor resumes.
+        /// </summary>
+        void SetLost(bool value)
+        {
+            if (lost == value) return;
+            lost = value;
+            LostCount += value ? 1 : -1;
+            for (int i = 0; i < transform.childCount; i++) transform.GetChild(i).gameObject.SetActive(!value);
+            if (value) Debug.Log("[ROOM//ERROR] anchor lost: content hidden");
+            else Debug.Log("[ROOM//ERROR] anchor recovered");
+        }
+
         public void Bind(ARAnchor a)
         {
             anchor = a;
@@ -28,6 +48,11 @@ namespace RoomError
         void LateUpdate()
         {
             if (anchor == null) return;
+            bool tracking = anchor.trackingState == TrackingState.Tracking;
+            lostFor = tracking ? 0 : lostFor + Time.deltaTime;
+            if (lostFor > 0.4f) SetLost(true);
+            else if (tracking) SetLost(false);
+            if (lost) return;
             var at = anchor.transform;
             var targetPos = at.position + at.rotation * posOffset;
             var targetRot = at.rotation * rotOffset;
@@ -43,6 +68,7 @@ namespace RoomError
 
         void OnDestroy()
         {
+            if (lost) LostCount--;
             if (anchor != null) Destroy(anchor.gameObject);
         }
     }
