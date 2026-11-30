@@ -37,6 +37,7 @@ namespace RoomError
         LineRenderer gapLine;
         WorldText gapLabel;
         readonly List<Vector3> samples = new List<Vector3>(32);
+        readonly float[] cx = new float[4], cz = new float[4];
 
         Text scoreText, statusText, cardName, cardInfo, cardNext, hintText;
         Image weirdBar;
@@ -123,15 +124,16 @@ namespace RoomError
 
             var rotate = Btn(playUi, "ROTATE ⟲", () => { yawOffset += 45; Sfx.Play(SfxId.Rotate); }, new Vector2(0, 0), new Vector2(40, 120), new Vector2(300, 120), ButtonStyle.Secondary, 34);
             ((RectTransform)rotate.transform).pivot = new Vector2(0, 0.5f);
-            transformBtn = Btn(playUi, "TRANSFORM", TransformGhost, new Vector2(0.5f, 0), new Vector2(-40, 120), new Vector2(330, 120), ButtonStyle.Secondary, 30);
+            transformBtn = Btn(playUi, "TRANSFORM", TransformGhost, new Vector2(0.5f, 0), new Vector2(-5, 120), new Vector2(330, 120), ButtonStyle.Secondary, 30);
+            ((RectTransform)transformBtn.transform).pivot = new Vector2(0.5f, 0.5f);
             placeBtn = Btn(playUi, "PLACE", Place, new Vector2(1, 0), new Vector2(-40, 120), new Vector2(330, 120), ButtonStyle.Accent, 44);
             ((RectTransform)placeBtn.transform).pivot = new Vector2(1, 0.5f);
 
-            rerollBtn = Btn(Ui, "SKIP", Reroll, new Vector2(1, 1), new Vector2(-30, -240), new Vector2(220, 80), ButtonStyle.Ghost, 28);
+            rerollBtn = Btn(Ui, "SKIP", Reroll, new Vector2(1, 1), new Vector2(-30, -400), new Vector2(220, 80), ButtonStyle.Ghost, 28);
             ((RectTransform)rerollBtn.transform).pivot = new Vector2(1, 0.5f);
-            undoBtn = Btn(Ui, "UNDO", UndoLast, new Vector2(1, 1), new Vector2(-30, -330), new Vector2(220, 80), ButtonStyle.Ghost, 28);
+            undoBtn = Btn(Ui, "UNDO", UndoLast, new Vector2(1, 1), new Vector2(-30, -490), new Vector2(220, 80), ButtonStyle.Ghost, 28);
             ((RectTransform)undoBtn.transform).pivot = new Vector2(1, 0.5f);
-            var finish = Btn(Ui, "FINISH", ShowSummary, new Vector2(1, 1), new Vector2(-30, -420), new Vector2(220, 80), ButtonStyle.Ghost, 28);
+            var finish = Btn(Ui, "FINISH", ShowSummary, new Vector2(1, 1), new Vector2(-30, -580), new Vector2(220, 80), ButtonStyle.Ghost, 28);
             ((RectTransform)finish.transform).pivot = new Vector2(1, 0.5f);
         }
 
@@ -220,11 +222,10 @@ namespace RoomError
                 yaw = wallYaw + rel;
                 var boxesAt = ghost.Boxes(state, pos, yaw, S);
                 float minD = float.MaxValue;
-                var xs = new float[4]; var zs = new float[4];
                 foreach (var b in boxesAt)
                 {
-                    b.Corners(xs, zs);
-                    for (int i = 0; i < 4; i++) minD = Mathf.Min(minD, Vector3.Dot(new Vector3(xs[i], pos.y, zs[i]) - wall.transform.position, wall.normal));
+                    b.Corners(cx, cz);
+                    for (int i = 0; i < 4; i++) minD = Mathf.Min(minD, Vector3.Dot(new Vector3(cx[i], pos.y, cz[i]) - wall.transform.position, wall.normal));
                 }
                 if (minD < 0.25f) { pos += Vector3.ProjectOnPlane(wall.normal, Vector3.up).normalized * (0.012f - minD); wallGap = 0.012f; }
                 else wallGap = minD;
@@ -236,7 +237,6 @@ namespace RoomError
 
             // Support: corners, edge midpoints and centre of every box must lie on detected surface at this height.
             samples.Clear();
-            var cx = new float[4]; var cz = new float[4];
             foreach (var b in ghostBoxes)
             {
                 b.Corners(cx, cz);
@@ -448,7 +448,6 @@ namespace RoomError
             if (!info.OnWall)
             {
                 samples.Clear();
-                var cx = new float[4]; var cz = new float[4];
                 foreach (var b in boxes) { b.Corners(cx, cz); for (int i = 0; i < 4; i++) samples.Add(new Vector3(cx[i], pos.y, cz[i])); samples.Add(new Vector3(b.CX, pos.y, b.CZ)); }
                 if (AR.FloorSupport(samples, pos.y) < 0.7f) { ok = false; why = "NO FLOOR THERE"; }
                 else if (AR.IntersectsWall(boxes, 0.04f, null, out _)) { ok = false; why = "WOULD HIT A WALL"; }

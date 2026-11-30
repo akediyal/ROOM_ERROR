@@ -89,6 +89,7 @@ namespace RoomError
                 string req = l.Required.Count > 0 ? "  ·  CLIENT REQUIREMENTS" : "";
                 string bestText = best > 0 ? $"  ·  BEST {best:N0} ({PlayerPrefs.GetString("rf_rating_" + l.Id, "-").Substring(0, 1)})" : "";
                 var info = UIKit.Label(rt, $"{l.Width} × {l.Depth} UNITS  ·  {l.Pieces.Length} PIECES{req}{bestText}", 24, Palette.InkSoft, TextAnchor.MiddleLeft);
+                info.resizeTextForBestFit = true; info.resizeTextMinSize = 16; info.resizeTextMaxSize = 24; info.verticalOverflow = VerticalWrapMode.Truncate;
                 UIKit.Place(info.rectTransform, new Vector2(0, 0.5f), new Vector2(170, -30), new Vector2(790, 40), new Vector2(0, 0.5f));
             }
         }
@@ -210,8 +211,8 @@ namespace RoomError
             var trayCard = Card(playUi, new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(1040, 200));
             trayCard.rectTransform.pivot = new Vector2(0.5f, 0);
             trayCard.rectTransform.anchoredPosition = new Vector2(0, 250);
-            Btn(trayCard.rectTransform, "◀", () => CycleTray(-1), new Vector2(0, 0.5f), new Vector2(70, 0), new Vector2(110, 160), ButtonStyle.Secondary, 44);
-            Btn(trayCard.rectTransform, "▶", () => CycleTray(1), new Vector2(1, 0.5f), new Vector2(-70, 0), new Vector2(110, 160), ButtonStyle.Secondary, 44);
+            Btn(trayCard.rectTransform, "◀", () => CycleTray(-1), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(110, 160), ButtonStyle.Secondary, 44);
+            Btn(trayCard.rectTransform, "▶", () => CycleTray(1), new Vector2(1, 0.5f), new Vector2(-20, 0), new Vector2(110, 160), ButtonStyle.Secondary, 44);
             trayName = UIKit.Label(trayCard.rectTransform, "", 34, Palette.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
             UIKit.Place(trayName.rectTransform, new Vector2(0, 1), new Vector2(150, -20), new Vector2(560, 90), new Vector2(0, 1));
             trayInfo = UIKit.Label(trayCard.rectTransform, "", 24, Palette.InkSoft, TextAnchor.UpperLeft);
@@ -224,13 +225,14 @@ namespace RoomError
             // Action row (thumb zone)
             rotateBtn = Btn(playUi, "ROTATE ⟲", RotatePiece, new Vector2(0, 0), new Vector2(40, 120), new Vector2(300, 120), ButtonStyle.Secondary, 34);
             ((RectTransform)rotateBtn.transform).pivot = new Vector2(0, 0.5f);
-            transformBtn = Btn(playUi, "TRANSFORM", TransformPiece, new Vector2(0.5f, 0), new Vector2(-40, 120), new Vector2(330, 120), ButtonStyle.Secondary, 30);
+            transformBtn = Btn(playUi, "TRANSFORM", TransformPiece, new Vector2(0.5f, 0), new Vector2(-5, 120), new Vector2(330, 120), ButtonStyle.Secondary, 30);
+            ((RectTransform)transformBtn.transform).pivot = new Vector2(0.5f, 0.5f);
             placeBtn = Btn(playUi, "PLACE", Place, new Vector2(1, 0), new Vector2(-40, 120), new Vector2(330, 120), ButtonStyle.Primary, 44);
             ((RectTransform)placeBtn.transform).pivot = new Vector2(1, 0.5f);
 
-            undoBtn = Btn(Ui, "UNDO", () => { if (session.Undo()) Sfx.Play(SfxId.Back); }, new Vector2(1, 1), new Vector2(-30, -240), new Vector2(200, 80), ButtonStyle.Ghost, 28);
+            undoBtn = Btn(Ui, "UNDO", () => { if (session.Undo()) Sfx.Play(SfxId.Back); }, new Vector2(1, 1), new Vector2(-30, -400), new Vector2(200, 80), ButtonStyle.Ghost, 28);
             ((RectTransform)undoBtn.transform).pivot = new Vector2(1, 0.5f);
-            var restart = Btn(Ui, "RESTART", RestartPuzzle, new Vector2(1, 1), new Vector2(-30, -330), new Vector2(200, 80), ButtonStyle.Ghost, 28);
+            var restart = Btn(Ui, "RESTART", RestartPuzzle, new Vector2(1, 1), new Vector2(-30, -490), new Vector2(200, 80), ButtonStyle.Ghost, 28);
             ((RectTransform)restart.transform).pivot = new Vector2(1, 0.5f);
         }
 

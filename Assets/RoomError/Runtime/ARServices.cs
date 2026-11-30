@@ -23,6 +23,7 @@ namespace RoomError
         public Camera Cam;
 
         static readonly List<ARRaycastHit> hits = new List<ARRaycastHit>();
+        readonly float[] cornerX = new float[4], cornerZ = new float[4];
         public bool EverTracked { get; private set; }
         public float FloorY { get; private set; } = float.NaN;
         public float HorizontalArea { get; private set; }
@@ -30,6 +31,21 @@ namespace RoomError
         public int PlaneCount { get; private set; }
 
         public static bool IsTracking => ARSession.state == ARSessionState.SessionTracking;
+
+        bool meshesVisible = true, linesVisible = true;
+
+        void OnEnable() { if (Planes != null) Planes.trackablesChanged.AddListener(OnPlanesChanged); }
+        void OnDisable() { if (Planes != null) Planes.trackablesChanged.RemoveListener(OnPlanesChanged); }
+
+        /// <summary>New planes adopt the current visibility (otherwise freshly detected planes pop their outlines back on).</summary>
+        void OnPlanesChanged(ARTrackablesChangedEventArgs<ARPlane> args)
+        {
+            foreach (var p in args.added)
+            {
+                var r = p.GetComponent<MeshRenderer>(); if (r) r.enabled = meshesVisible;
+                var l = p.GetComponent<LineRenderer>(); if (l) l.enabled = meshesVisible && linesVisible;
+            }
+        }
 
         void Update()
         {
@@ -167,7 +183,7 @@ namespace RoomError
         public bool IntersectsWall(List<Box> boxes, float tolerance, ARPlane ignore, out ARPlane wall)
         {
             wall = null;
-            var xs = new float[4]; var zs = new float[4];
+            var xs = cornerX; var zs = cornerZ;
             foreach (var p in Planes.trackables)
             {
                 if (p == ignore || p.subsumedBy != null || p.alignment != PlaneAlignment.Vertical) continue;
@@ -261,6 +277,7 @@ namespace RoomError
 
         public void SetPlaneVisuals(bool visible)
         {
+            meshesVisible = visible; linesVisible = visible;
             foreach (var p in Planes.trackables)
             {
                 var r = p.GetComponent<MeshRenderer>(); if (r) r.enabled = visible;
@@ -270,6 +287,7 @@ namespace RoomError
 
         public void SetBoundaryLines(bool visible)
         {
+            linesVisible = visible;
             foreach (var p in Planes.trackables) { var l = p.GetComponent<LineRenderer>(); if (l) l.enabled = visible; }
         }
 

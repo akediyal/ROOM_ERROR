@@ -63,8 +63,10 @@ namespace RoomError
             UIKit.Strip(stripe.rectTransform, false, 6, 0);
             var code = UIKit.Label(bar.rectTransform, modeCode, 22, Palette.InkSoft, TextAnchor.UpperLeft, FontStyle.Bold);
             UIKit.Place(code.rectTransform, new Vector2(0, 1), new Vector2(150, -14), new Vector2(500, 34), new Vector2(0, 1));
-            var t = UIKit.Label(bar.rectTransform, title, 44, Palette.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            var t = UIKit.Label(bar.rectTransform, title, 44, Palette.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
             UIKit.Place(t.rectTransform, new Vector2(0, 1), new Vector2(150, -46), new Vector2(560, 70), new Vector2(0, 1));
+            t.resizeTextForBestFit = true; t.resizeTextMinSize = 22; t.resizeTextMaxSize = 44;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
             var back = UIKit.Button(bar.rectTransform, "←", Quit, ButtonStyle.Secondary, 50);
             UIKit.Place((RectTransform)back.transform, new Vector2(0, 0.5f), new Vector2(24, 0), new Vector2(104, 96), new Vector2(0, 0.5f));
             return bar.rectTransform;
