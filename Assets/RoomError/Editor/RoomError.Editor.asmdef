@@ -1,0 +1,16 @@
+{
+    "name": "RoomError.Editor",
+    "rootNamespace": "RoomError.EditorTools",
+    "references": [
+        "RoomError.Logic",
+        "RoomError.Runtime",
+        "Unity.XR.ARFoundation",
+        "Unity.XR.ARSubsystems",
+        "Unity.XR.CoreUtils",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": ["Editor"]
+}

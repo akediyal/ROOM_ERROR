@@ -1,0 +1,7 @@
+{
+    "name": "RoomError.Logic",
+    "rootNamespace": "RoomError.Logic",
+    "references": [],
+    "noEngineReferences": true,
+    "autoReferenced": true
+}
