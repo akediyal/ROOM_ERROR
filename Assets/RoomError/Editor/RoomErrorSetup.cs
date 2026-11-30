@@ -244,7 +244,8 @@ namespace RoomError.EditorTools
             camMgr.requestedLightEstimation = LightEstimation.AmbientIntensity | LightEstimation.AmbientColor |
                                               LightEstimation.MainLightDirection | LightEstimation.MainLightIntensity |
                                               LightEstimation.AmbientSphericalHarmonics;
-            camMgr.autoFocusRequested = true;
+            // Fixed focus (ARCore's own default): refocusing shifts the camera optics, which can destabilise tracking.
+            camMgr.autoFocusRequested = false;
             camGo.AddComponent<ARCameraBackground>();
             var occ = camGo.AddComponent<AROcclusionManager>();
             occ.requestedEnvironmentDepthMode = EnvironmentDepthMode.Disabled; // modes request Medium when they want it

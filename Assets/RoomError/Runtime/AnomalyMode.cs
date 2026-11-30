@@ -523,7 +523,7 @@ namespace RoomError
             float k = 0;
             var t = clone.View.transform;
             var s0 = t.localScale;
-            while (k < 1 && t != null) { k += Time.deltaTime / 0.5f; t.localScale = new Vector3(s0.x * (1 - k), s0.y * (1 + k * 2), s0.z * (1 - k)); yield return null; }
+            while (k < 1 && t != null) { k += Time.deltaTime / 0.5f; float r = Mathf.Max(0.01f, 1 - k); t.localScale = new Vector3(s0.x * r, s0.y * (1 + k * 2), s0.z * r); yield return null; }
             if (clone.Anchor != null) Destroy(clone.Anchor.gameObject);
         }
 

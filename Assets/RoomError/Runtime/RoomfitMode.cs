@@ -578,7 +578,7 @@ namespace RoomError
             while (t < 0.18f && v != null)
             {
                 t += Time.deltaTime;
-                v.transform.localScale = Vector3.one * (1 - t / 0.18f);
+                v.transform.localScale = Vector3.one * Mathf.Max(0.01f, 1 - t / 0.18f);
                 yield return null;
             }
             if (v != null) Destroy(v.gameObject);

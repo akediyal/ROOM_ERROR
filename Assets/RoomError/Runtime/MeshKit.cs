@@ -10,15 +10,33 @@ namespace RoomError
         static readonly Dictionary<Vector3, Mesh> frustums = new Dictionary<Vector3, Mesh>();
         static Mesh quad, sphere, cylinder, disc, ring;
 
-        static Mesh Primitive(PrimitiveType t)
+        // Generated rather than taken from CreatePrimitive: engine-code stripping removes SphereCollider,
+        // which CreatePrimitive needs, so on device it logged an error.
+        public static Mesh Sphere => sphere ??= UvSphere(16, 12);
+
+        static Mesh UvSphere(int lon, int lat)
         {
-            var go = GameObject.CreatePrimitive(t);
-            var m = go.GetComponent<MeshFilter>().sharedMesh;
-            if (Application.isPlaying) Object.Destroy(go); else Object.DestroyImmediate(go);
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int y = 0; y <= lat; y++)
+            {
+                float a = Mathf.PI * y / lat;
+                for (int x = 0; x <= lon; x++)
+                {
+                    float b = 2 * Mathf.PI * x / lon;
+                    var d = new Vector3(Mathf.Sin(a) * Mathf.Cos(b), Mathf.Cos(a), Mathf.Sin(a) * Mathf.Sin(b));
+                    v.Add(d * 0.5f); n.Add(d); uv.Add(new Vector2(x / (float)lon, 1 - y / (float)lat));
+                }
+            }
+            for (int y = 0; y < lat; y++)
+                for (int x = 0; x < lon; x++)
+                {
+                    int i = y * (lon + 1) + x;
+                    t.AddRange(new[] { i, i + 1, i + lon + 1, i + 1, i + lon + 2, i + lon + 1 });
+                }
+            var m = new Mesh { name = "RE_Sphere" };
+            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateBounds();
             return m;
         }
-
-        public static Mesh Sphere => sphere ??= Primitive(PrimitiveType.Sphere);
         public static Mesh Cylinder => cylinder ??= Frustum(0.5f, 0.5f, 18); // height 1, radius 0.5, centred
 
         public static Mesh Quad
