@@ -244,8 +244,9 @@ namespace RoomError.EditorTools
             camMgr.requestedLightEstimation = LightEstimation.AmbientIntensity | LightEstimation.AmbientColor |
                                               LightEstimation.MainLightDirection | LightEstimation.MainLightIntensity |
                                               LightEstimation.AmbientSphericalHarmonics;
-            // Fixed focus (ARCore's own default): refocusing shifts the camera optics, which can destabilise tracking.
-            camMgr.autoFocusRequested = false;
+            // Autofocus: sharper close-ups for tabletop ROOMFIT. (Fixed focus was tried on the test phone and did not
+            // reduce ARCore's pose resets.)
+            camMgr.autoFocusRequested = true;
             camGo.AddComponent<ARCameraBackground>();
             var occ = camGo.AddComponent<AROcclusionManager>();
             occ.requestedEnvironmentDepthMode = EnvironmentDepthMode.Disabled; // modes request Medium when they want it

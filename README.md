@@ -388,6 +388,14 @@ tracking loss and confirm the banner and recovery.
 
 ## Known limitations
 
+- **Field test (OnePlus CPH2767, Android 17, ARCore 1.57, dim light, glossy marble floor):** ARCore's tracker
+  repeatedly corrected/reset its pose (one jump every ~3–20 s, with occasional "insufficient light/features"),
+  discarding detected planes. The team's earlier AR Foundation experiment (Exp04) showed the same jumping on
+  the same phone, so this is ARCore on that device/environment, not game code. The game now handles it:
+  furniture hides while its anchor is untracked, stale planes are ignored, a RECALIBRATING banner appears,
+  ANOMALY pauses, and ROOMFIT's MOVE CANVAS re-places the board with progress kept. Test in good light over a
+  matte, textured floor, and on more than one phone.
+
 - Depends on ARCore plane detection: very plain/glossy floors and white walls detect slowly or not at all.
 - Real-room collision is approximate by design: floor pieces need detected floor beneath them (which
   usually excludes real furniture), and walls are treated as floor-to-ceiling over their detected
