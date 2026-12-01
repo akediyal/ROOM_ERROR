@@ -1,0 +1,5 @@
+# The reusable report template is kept outside this repository; never commit it here.
+template.typ
+# Local page previews
+*.preview.png
+_preview/

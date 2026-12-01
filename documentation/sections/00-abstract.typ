@@ -1,0 +1,9 @@
+#import "../style.typ": *
+
+#abstract-page(keywords: [augmented reality, markerless AR, ARCore, AR Foundation, Unity, spatial puzzle, furniture placement])[
+#roomerror() is a markerless augmented reality game for Android phones. It grew out of our original course proposal, an "AR Interactive Room Designer" in which users place virtual furniture in their surroundings to visualise a room layout. We kept that core (detecting real surfaces and placing believable furniture on them) and built three games on top of it.
+
+In *ROOMFIT* the player anchors a small showroom canvas on a table or floor, chooses its physical size, and solves furniture packing puzzles on it. The whole puzzle scales with the canvas through a single factor, so a small canvas becomes a dollhouse and a large one a knee-high showroom. In *ROOM JAM* the player's real room is the board: life-size furniture must sit on detected floor, stay out of detected walls and avoid other pieces. In *ANOMALY* furniture is anchored all around the player, the player memorises the room, turns away, and has to find what changed. Changes are only applied to objects outside the camera view.
+
+The game is written in C\# with Unity 6.6, the Universal Render Pipeline and AR Foundation 6.7 with the ARCore plug-in. The game rules (grid placement, scoring, collision, puzzle solving, anomaly rounds) are kept in plain C\# without engine dependencies, which let us test them quickly outside Unity. All furniture models, textures and sounds are generated in code. We verified the eight ROOMFIT puzzles with an exact solver, ran 29 rule checks, 50 Unity edit-mode tests and 10 play-mode tests, and built a 37 MB IL2CPP APK. On our test phone the app ran at a steady 30 frames per second, but ARCore tracking was unstable in a dim room with a glossy floor; we describe how the game handles that and what it still cannot fix.
+]
